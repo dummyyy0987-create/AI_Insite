@@ -1,0 +1,12 @@
+fastapi[all]
+sqlalchemy[asyncio]
+asyncpg
+pgvector
+pydantic-settings
+sentence-transformers
+groq
+structlog
+python-dotenv
+alembic
+psycopg2-binary
+hdbscan==0.8.33
