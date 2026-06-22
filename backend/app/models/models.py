@@ -99,9 +99,23 @@ class Incident(Base):
 # Clustering Related Models
 # ====================
 
+class SuperCluster(Base):
+    __tablename__ = "super_clusters"
+    super_cluster_id: Mapped[int] = mapped_column(primary_key=True)
+    super_cluster_name: Mapped[str] = mapped_column(String(255))
+    summary: Mapped[Optional[str]] = mapped_column(Text)
+    cluster_count: Mapped[int] = mapped_column(Integer, default=0)
+    total_incident_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    # Relationships
+    clusters: Mapped[List["Cluster"]] = relationship(back_populates="super_cluster")
+
 class Cluster(Base):
     __tablename__ = "clusters"
     cluster_id: Mapped[int] = mapped_column(primary_key=True)
+    super_cluster_id: Mapped[Optional[int]] = mapped_column(ForeignKey("super_clusters.super_cluster_id"), nullable=True)
     cluster_name: Mapped[Optional[str]] = mapped_column(String(255))
     summary: Mapped[Optional[str]] = mapped_column(Text)
     root_cause: Mapped[Optional[str]] = mapped_column(Text)
@@ -121,8 +135,13 @@ class Cluster(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Relationships
+    super_cluster: Mapped[Optional["SuperCluster"]] = relationship(back_populates="clusters")
     members: Mapped[List["ClusterMember"]] = relationship(back_populates="cluster", cascade="all, delete-orphan")
     feedback: Mapped[Optional["ClusterFeedback"]] = relationship(back_populates="cluster", uselist=False, cascade="all, delete-orphan")
+
+    @property
+    def super_cluster_name(self) -> Optional[str]:
+        return self.super_cluster.super_cluster_name if self.super_cluster else None
 
 class ClusterMember(Base):
     __tablename__ = "cluster_members"

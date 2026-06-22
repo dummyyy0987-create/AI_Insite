@@ -4,7 +4,7 @@ from app.db.session import get_db
 from app.core.config import get_settings
 from app.repositories.cluster_repository import ClusterRepository
 from app.services.cluster_service import ClusterService
-from app.schemas.cluster import ClusterOut, ClusterDetailOut, PredictIn, PredictOut, FeedbackIn, FeedbackOut, PaginatedClusterIncidentsOut
+from app.schemas.cluster import ClusterOut, ClusterDetailOut, PredictIn, PredictOut, FeedbackIn, FeedbackOut, PaginatedClusterIncidentsOut, SuperClusterOut
 from typing import List, Optional
 
 router = APIRouter(prefix="/clusters", tags=["Clustering"])
@@ -14,6 +14,12 @@ async def run_clustering(db: AsyncSession = Depends(get_db)):
     service = ClusterService(db)
     result = await service.run_clustering()
     return {"detail": "Clustering started", "result": result}
+
+@router.get("/super", response_model=List[SuperClusterOut])
+async def list_super_clusters(db: AsyncSession = Depends(get_db)):
+    repo = ClusterRepository(db)
+    super_clusters = await repo.get_all_super_clusters()
+    return super_clusters
 
 @router.get("/", response_model=List[ClusterOut])
 async def list_clusters(db: AsyncSession = Depends(get_db)):

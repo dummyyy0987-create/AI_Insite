@@ -10,3 +10,5 @@ python-dotenv
 alembic
 psycopg2-binary
 hdbscan==0.8.33
+chromadb
+httpx

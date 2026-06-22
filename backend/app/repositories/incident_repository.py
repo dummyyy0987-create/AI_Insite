@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.models import Incident, Service, ServiceOffering, Category, Subcategory
 from app.core.config import get_settings
 from app.core.logging import logger
+from app.services.chroma_service import chroma_service
 
 settings = get_settings()
 
@@ -15,50 +16,32 @@ class IncidentRepository:
         if top_k is None:
             top_k = settings.TOP_K_RESULTS
 
-        # Fetch all incidents and their related info
-        # In a real large-scale app, we'd use a vector DB or pgvector, 
-        # but here we fallback to Python similarity for compatibility.
-        query = select(
-            Incident, Service, ServiceOffering, Category, Subcategory
-        ).join(Service, Incident.service_id == Service.service_id)\
-         .join(ServiceOffering, Incident.offering_id == ServiceOffering.offering_id)\
-         .join(Category, Incident.category_id == Category.category_id)\
-         .join(Subcategory, Incident.subcategory_id == Subcategory.subcategory_id)
+        logger.info("chromadb_similarity_search_started", top_k=top_k)
         
-        result = await self.db.execute(query)
+        # Query ChromaDB Vector Index
+        results = chroma_service.search_similar(embedding, top_k)
         
-        def cosine_similarity(v1, v2):
-            import math
-            dot_product = sum(a*b for a, b in zip(v1, v2))
-            magnitude1 = math.sqrt(sum(a*a for a in v1))
-            magnitude2 = math.sqrt(sum(b*b for b in v2))
-            if magnitude1 == 0 or magnitude2 == 0:
-                return 0.0
-            return dot_product / (magnitude1 * magnitude2)
-
         incidents = []
-        for incident, service, offering, category, subcategory in result:
-            # incident.embedding is stored as a list/dict in JSONB
-            # Distance = 1 - similarity
-            sim = cosine_similarity(embedding, incident.embedding)
-            distance = 1.0 - sim
-            
+        if not results or not results["ids"]:
+            logger.warning("chromadb_similarity_search_returned_empty")
+            return incidents
+
+        for doc_id, metadata, distance in zip(results["ids"], results["metadatas"], results["distances"]):
             incidents.append({
-                "incident_id": incident.incident_id,
-                "service_id": incident.service_id,
-                "offering_id": incident.offering_id,
-                "category_id": incident.category_id,
-                "subcategory_id": incident.subcategory_id,
-                "service_name": service.service_name,
-                "offering_name": offering.offering_name,
-                "category_name": category.category_name,
-                "subcategory_name": subcategory.subcategory_name,
-                "distance": distance
+                "incident_id": int(doc_id),
+                "service_id": int(metadata.get("service_id", 1)),
+                "offering_id": int(metadata.get("offering_id", 1)),
+                "category_id": int(metadata.get("category_id", 1)),
+                "subcategory_id": int(metadata.get("subcategory_id", 1)),
+                "service_name": metadata.get("service_name", "IT Operations"),
+                "offering_name": metadata.get("offering_name", "General IT Support"),
+                "category_name": metadata.get("category_name", "Software"),
+                "subcategory_name": metadata.get("subcategory_name", "Service Request"),
+                "distance": float(distance)
             })
-            
-        # Sort by distance (ascending)
-        incidents.sort(key=lambda x: x["distance"])
-        return incidents[:top_k]
+
+        logger.info("chromadb_similarity_search_completed", matches=len(incidents))
+        return incidents
 
     async def get_service_offerings(self, service_id: int):
         query = select(ServiceOffering).where(ServiceOffering.service_id == service_id, ServiceOffering.is_active == True)

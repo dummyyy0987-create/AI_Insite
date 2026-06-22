@@ -3,7 +3,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import select, func, delete, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.models import Cluster, ClusterMember, Incident, Category, Subcategory, AssignmentGroup
+from app.models.models import Cluster, ClusterMember, Incident, Category, Subcategory, AssignmentGroup, SuperCluster
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +22,7 @@ class ClusterRepository:
         for cluster in clusters:
             stmt = insert(Cluster).values(
                 cluster_id=cluster.cluster_id,
+                super_cluster_id=cluster.super_cluster_id,
                 cluster_name=cluster.cluster_name,
                 summary=cluster.summary,
                 root_cause=cluster.root_cause,
@@ -40,6 +41,7 @@ class ClusterRepository:
             ).on_conflict_do_update(
                 index_elements=[Cluster.cluster_id],
                 set_={
+                    "super_cluster_id": cluster.super_cluster_id,
                     "cluster_name": cluster.cluster_name,
                     "summary": cluster.summary,
                     "root_cause": cluster.root_cause,
@@ -79,7 +81,8 @@ class ClusterRepository:
         return result.scalar_one_or_none()
 
     async def get_all_clusters(self) -> List[Cluster]:
-        stmt = select(Cluster)
+        from sqlalchemy.orm import selectinload
+        stmt = select(Cluster).options(selectinload(Cluster.super_cluster))
         result = await self.db.execute(stmt)
         return result.scalars().all()
 
@@ -87,6 +90,40 @@ class ClusterRepository:
         stmt = select(ClusterMember).where(ClusterMember.cluster_id == cluster_id)
         result = await self.db.execute(stmt)
         return result.scalars().all()
+
+    async def save_super_clusters(self, super_clusters: List[SuperCluster]) -> None:
+        """Bulk insert or upsert a list of SuperCluster objects"""
+        for sc in super_clusters:
+            stmt = insert(SuperCluster).values(
+                super_cluster_id=sc.super_cluster_id,
+                super_cluster_name=sc.super_cluster_name,
+                summary=sc.summary,
+                cluster_count=sc.cluster_count,
+                total_incident_count=sc.total_incident_count,
+            ).on_conflict_do_update(
+                index_elements=[SuperCluster.super_cluster_id],
+                set_={
+                    "super_cluster_name": sc.super_cluster_name,
+                    "summary": sc.summary,
+                    "cluster_count": sc.cluster_count,
+                    "total_incident_count": sc.total_incident_count,
+                    "updated_at": func.now(),
+                }
+            )
+            await self.db.execute(stmt)
+        await self.db.commit()
+
+    async def get_all_super_clusters(self) -> List[SuperCluster]:
+        from sqlalchemy.orm import selectinload
+        stmt = select(SuperCluster).options(selectinload(SuperCluster.clusters))
+        result = await self.db.execute(stmt)
+        return result.scalars().all()
+
+    async def clear_super_clusters(self) -> None:
+        """Clear all records from super_clusters table and reset FKs in clusters table"""
+        await self.db.execute(update(Cluster).values(super_cluster_id=None))
+        await self.db.execute(delete(SuperCluster))
+        await self.db.commit()
 
     async def upsert_feedback(self, cluster_id: int, approved_name: str, approved_group: str, reviewer: str) -> None:
         from app.models.models import ClusterFeedback

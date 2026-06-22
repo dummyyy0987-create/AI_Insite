@@ -915,10 +915,10 @@ async def seed_data():
             }
         ]
 
-        logger.info(f"Generating embeddings for {len(incidents_data)} records...")
+        logger.info(f"Generating initial database records for {len(incidents_data)} templates...")
         
         # We will loop through each incident data item, get their exact foreign key IDs, 
-        # generate vector embeddings, and insert the incident.
+        # and insert the incident.
         for i, item in enumerate(incidents_data):
             off_obj = offerings[item["offering"]]
             cat_obj = categories[item["cat"]]
@@ -934,9 +934,6 @@ async def seed_data():
             short_title = f"{item['short']} (#{i + 1001})"
             desc_body = f"{item['desc']} (Reported via {random.choice(['Portal', 'Phone', 'Email', 'Chat'])})"
 
-            input_text = embedding_service.get_combined_text(short_title, desc_body)
-            emb = embedding_service.encode(input_text)
-            
             incident = Incident(
                 short_description=short_title,
                 description=desc_body,
@@ -945,12 +942,24 @@ async def seed_data():
                 assignment_group_id=ag_id,
                 category_id=cat_obj.category_id,
                 subcategory_id=sub_obj.subcategory_id,
-                embedding=emb
+                embedding=None # Will be computed during sync
             )
             db.add(incident)
 
         await db.commit()
-        logger.info(f"Database seeded successfully with {len(incidents_data)} comprehensive incident records!")
+        logger.info(f"Database seed records created in Postgres.")
+
+        # 10. Feed Postgres seeded incidents to ServiceNow JSON database
+        logger.info("Feeding seeded PostgreSQL incidents into ServiceNow simulated platform...")
+        from app.services.servicenow import servicenow_service
+        fed_count = await servicenow_service.feed_postgres_incidents(db)
+        logger.info(f"Fed {fed_count} incidents into ServiceNow simulated JSON database.")
+
+        # 11. Run Sync: fetch from ServiceNow, compute embeddings, index in ChromaDB & Postgres
+        logger.info("Synchronizing ServiceNow incidents to ChromaDB and PostgreSQL relational cache...")
+        from app.api.servicenow import sync_from_servicenow
+        sync_res = await sync_from_servicenow(db)
+        logger.info(f"ServiceNow sync completed successfully: {sync_res['message']}")
 
 if __name__ == "__main__":
     asyncio.run(seed_data())

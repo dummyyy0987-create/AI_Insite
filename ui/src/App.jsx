@@ -24,6 +24,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 import ClusterOverview from './components/ClusterOverview';
 import ClusterDetail from './components/ClusterDetail';
+// import ServiceNowIntegration from './components/ServiceNowIntegration';
 
 const API_BASE_URL = '/api/v1';
 
@@ -213,7 +214,7 @@ function App() {
     assignment_group: ''
   });
 
-  const [activeTab, setActiveTab] = useState('predictor'); // 'predictor' or 'clusters'
+  const [activeTab, setActiveTab] = useState('predictor');
   const [selectedCluster, setSelectedCluster] = useState(null);
 
   const [clusteringLoading, setClusteringLoading] = useState(false);
@@ -270,7 +271,6 @@ function App() {
 
   return (
     <div className="dashboard-container">
-      {/* Left Sidebar Navigation */}
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="p-2 rounded-lg sidebar-logo-glow flex items-center justify-center">
@@ -290,6 +290,13 @@ function App() {
             <Cpu size={18} />
             AI Predictor
           </div>
+          {/* <div
+            onClick={() => { setActiveTab('integration'); setSelectedCluster(null); }}
+            className={`sidebar-nav-item ${activeTab === 'integration' ? 'active' : ''}`}
+          >
+            <GitMerge size={18} />
+            ServiceNow Sync
+          </div> */}
           <div
             onClick={() => { setActiveTab('clusters'); setSelectedCluster(null); }}
             className={`sidebar-nav-item ${activeTab === 'clusters' ? 'active' : ''}`}
@@ -308,11 +315,9 @@ function App() {
         </div>
       </aside>
 
-      {/* Right Main Content Panel */}
       <main className="main-content">
         {activeTab === 'predictor' ? (
           <div className="space-y-8 h-full">
-            {/* Header Area inside main panel */}
             <div>
               <h1 className="text-3xl font-extrabold text-gray-900 mb-2">
                 Incident <span className="gradient-text">Taxonomy Predictor</span>
@@ -323,7 +328,6 @@ function App() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Form Input Card */}
               <motion.div
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -412,7 +416,6 @@ function App() {
                 )}
               </motion.div>
 
-              {/* Results Column */}
               <div className="lg:col-span-7">
                 <AnimatePresence mode="wait">
                   {!prediction && !loading && (
@@ -452,7 +455,6 @@ function App() {
                       animate={{ opacity: 1 }}
                       className="space-y-4"
                     >
-                      {/* Top Header */}
                       <div className="flex items-center justify-between mb-1 px-1">
                         <h3 className="text-sm font-bold flex items-center gap-2 text-gray-900 uppercase tracking-wider">
                           <CheckCircle2 size={16} className="text-success" />
@@ -464,7 +466,6 @@ function App() {
                         </div>
                       </div>
 
-                      {/* 6-Card Grid */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <PredictionCard
                           label="Service"
@@ -507,7 +508,6 @@ function App() {
                           delay={0.25}
                         />
 
-                        {/* Card 6: Route Ticket Card */}
                         <motion.div
                           initial={{ opacity: 0, y: 15 }}
                           animate={{ opacity: 1, y: 0 }}
@@ -539,7 +539,6 @@ function App() {
                         </motion.div>
                       </div>
 
-                      {/* 5cm bottom breathing spacer */}
                       <div style={{ height: '5cm' }} />
                     </motion.div>
                   )}
@@ -554,7 +553,6 @@ function App() {
         )}
       </main>
 
-      {/* Cluster Result Modal */}
       <AnimatePresence>
         {clusterModalOpen && clusterResult && (
           <motion.div
@@ -598,7 +596,6 @@ function App() {
                   : '0 0 60px rgba(6,182,212,0.1), 0 20px 60px rgba(0,0,0,0.5)'
               }}
             >
-              {/* Glow orb background */}
               <div style={{
                 position: 'absolute',
                 top: '-40px',
@@ -612,7 +609,6 @@ function App() {
                 pointerEvents: 'none'
               }} />
 
-              {/* Close button */}
               <button
                 onClick={() => setClusterModalOpen(false)}
                 style={{
@@ -635,9 +631,7 @@ function App() {
               </button>
 
               {clusterResult.cluster_id ? (
-                /* Successfully grouped */
                 <>
-                  {/* Icon */}
                   <motion.div
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
@@ -665,7 +659,6 @@ function App() {
                     Matched to Cluster
                   </h2>
 
-                  {/* Cluster name badge */}
                   <motion.div
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -688,7 +681,6 @@ function App() {
                     </span>
                   </motion.div>
 
-                  {/* Confidence score */}
                   <div style={{
                     background: 'rgba(255,255,255,0.04)',
                     border: '1px solid rgba(255,255,255,0.07)',
@@ -732,7 +724,6 @@ function App() {
                   </button>
                 </>
               ) : (
-                /* New cluster candidate */
                 <>
                   <motion.div
                     initial={{ scale: 0 }}

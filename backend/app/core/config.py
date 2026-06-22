@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
     
+    # ServiceNow Instance Config
+    SERVICENOW_INSTANCE_URL: str = ""
+    SERVICENOW_USERNAME: str = ""
+    SERVICENOW_PASSWORD: str = ""
+    
 @lru_cache()
 def get_settings():
     return Settings()

@@ -13,6 +13,8 @@ class ClusterMemberOut(BaseModel):
 
 class ClusterOut(BaseModel):
     cluster_id: int
+    super_cluster_id: Optional[int] = None
+    super_cluster_name: Optional[str] = None
     cluster_name: Optional[str] = None
     summary: Optional[str] = None
     root_cause: Optional[str] = None
@@ -34,6 +36,20 @@ class ClusterOut(BaseModel):
 
 class ClusterDetailOut(ClusterOut):
     members: List[ClusterMemberOut] = []
+
+class SuperClusterOut(BaseModel):
+    super_cluster_id: int
+    super_cluster_name: str
+    summary: Optional[str] = None
+    cluster_count: int
+    total_incident_count: int
+    created_at: datetime
+    updated_at: datetime
+    clusters: List[ClusterOut] = []
+
+    model_config = {
+        "from_attributes": True
+    }
 
 class PredictIn(BaseModel):
     description: str

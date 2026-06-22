@@ -157,3 +157,68 @@ async def get_incident_field_weights(
         "category_weight": 0.25,
         "subcategory_weight": 0.25,
     }
+
+
+async def generate_super_cluster_name(child_cluster_names: List[str], representative_incidents: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Call the Groq LLM to generate a super-cluster name and summary.
+    Returns a JSON dict with keys: super_cluster_name, summary.
+    """
+    settings = get_settings()
+    if not settings.GROQ_API_KEY:
+        logger.error("Groq API key not configured")
+        raise RuntimeError("Groq API key missing")
+
+    child_clusters_str = ", ".join([f"'{name}'" for name in child_cluster_names])
+    
+    incident_str = "\n\n".join([
+        f"Incident {i+1}:\nDescription: {inc.get('description','')}\nShort description: {inc.get('short_description','')}\nCategory: {inc.get('category')}\nSubcategory: {inc.get('subcategory')}"
+        for i, inc in enumerate(representative_incidents)
+    ])
+
+    prompt = (
+        "You are an IT service desk taxonomy expert. You are grouping closely related sub-clusters into a parent super-cluster.\n"
+        f"Child clusters: {child_clusters_str}\n\n"
+        f"Some representative incidents from these clusters:\n{incident_str}\n\n"
+        "Generate a professional, high-level, and clean parent category name (super-cluster name) and a brief summary. "
+        "The super-cluster name should group these sub-clusters naturally (e.g., 'Laptop Hardware Issues' or 'VPN Connectivity Issues'). "
+        "Return a JSON object with the exact keys: super_cluster_name, summary."
+    )
+
+    headers = {
+        "Authorization": f"Bearer {settings.GROQ_API_KEY}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": settings.GROQ_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0.2,
+        "max_tokens": 300,
+        "response_format": {"type": "json_object"},
+    }
+
+    max_retries = 5
+    base_delay = 2.0
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        for attempt in range(max_retries):
+            try:
+                response = await client.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=payload)
+                response.raise_for_status()
+                data = response.json()
+                content = data["choices"][0]["message"]["content"]
+                result = json.loads(content)
+                return result
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 429 and attempt < max_retries - 1:
+                    retry_after = exc.response.headers.get("retry-after")
+                    delay = float(retry_after) if retry_after and retry_after.replace('.', '', 1).isdigit() else (base_delay * (2 ** attempt))
+                    logger.warning(f"Super-cluster metadata LLM call got 429, retrying in {delay} seconds (attempt {attempt+1}/{max_retries})...")
+                    await asyncio.sleep(delay)
+                    continue
+                logger.error(f"Super-cluster metadata LLM call HTTP error: {exc}")
+                raise
+            except Exception as e:
+                logger.error(f"Super-cluster metadata LLM call failed: {e}")
+                raise
+    raise RuntimeError("Super-cluster metadata LLM call retries exhausted")
+
